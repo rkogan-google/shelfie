@@ -1,0 +1,401 @@
+[
+  {
+    "id": "rec_001",
+    "name": "Lemon Garlic Chicken & Spinach Skillet",
+    "meal_type": "dinner",
+    "servings": 2,
+    "prep_time_mins": 25,
+    "diet_tags": ["omnivore", "gluten-free", "dairy-free", "high-protein"],
+    "allergens": [],
+    "summary": "Pan-seared chicken thighs with wilted spinach, burst cherry tomatoes, garlic, and fresh lemon.",
+    "nutrition_per_serving": {
+      "calories": 520,
+      "protein_g": 42,
+      "carbs_g": 18,
+      "fat_g": 30,
+      "fiber_g": 4
+    },
+    "ingredients": [
+      {"name": "chicken thighs", "quantity": 400, "unit": "g", "category": "protein", "estimated_cost_usd": 5.20},
+      {"name": "spinach", "quantity": 120, "unit": "g", "category": "produce", "estimated_cost_usd": 2.40},
+      {"name": "cherry tomatoes", "quantity": 150, "unit": "g", "category": "produce", "estimated_cost_usd": 2.25},
+      {"name": "garlic", "quantity": 3, "unit": "count", "category": "produce", "estimated_cost_usd": 0.45},
+      {"name": "lemon", "quantity": 1, "unit": "count", "category": "produce", "estimated_cost_usd": 0.75},
+      {"name": "olive oil", "quantity": 30, "unit": "ml", "category": "condiments", "estimated_cost_usd": 0.60},
+      {"name": "brown rice", "quantity": 160, "unit": "g", "category": "grains", "estimated_cost_usd": 0.80}
+    ]
+  },
+  {
+    "id": "rec_002",
+    "name": "Spinach & Cheddar Breakfast Frittata",
+    "meal_type": "breakfast",
+    "servings": 2,
+    "prep_time_mins": 20,
+    "diet_tags": ["vegetarian", "gluten-free", "high-protein", "budget"],
+    "allergens": ["eggs", "dairy"],
+    "summary": "Fluffy skillet frittata packed with fresh spinach, cherry tomatoes, onion, and sharp cheddar.",
+    "nutrition_per_serving": {
+      "calories": 410,
+      "protein_g": 26,
+      "carbs_g": 10,
+      "fat_g": 29,
+      "fiber_g": 3
+    },
+    "ingredients": [
+      {"name": "eggs", "quantity": 6, "unit": "count", "category": "dairy", "estimated_cost_usd": 2.40},
+      {"name": "spinach", "quantity": 80, "unit": "g", "category": "produce", "estimated_cost_usd": 1.60},
+      {"name": "cherry tomatoes", "quantity": 100, "unit": "g", "category": "produce", "estimated_cost_usd": 1.50},
+      {"name": "cheddar cheese", "quantity": 60, "unit": "g", "category": "dairy", "estimated_cost_usd": 1.50},
+      {"name": "yellow onion", "quantity": 1, "unit": "count", "category": "produce", "estimated_cost_usd": 0.70},
+      {"name": "olive oil", "quantity": 15, "unit": "ml", "category": "condiments", "estimated_cost_usd": 0.30}
+    ]
+  },
+  {
+    "id": "rec_003",
+    "name": "Mediterranean Chickpea & Yogurt Bowls",
+    "meal_type": "lunch",
+    "servings": 2,
+    "prep_time_mins": 15,
+    "diet_tags": ["vegetarian", "gluten-free", "budget"],
+    "allergens": ["dairy"],
+    "summary": "Warm spiced chickpeas over brown rice with lemon-garlic Greek yogurt sauce and fresh cucumber.",
+    "nutrition_per_serving": {
+      "calories": 490,
+      "protein_g": 22,
+      "carbs_g": 64,
+      "fat_g": 16,
+      "fiber_g": 11
+    },
+    "ingredients": [
+      {"name": "chickpeas", "quantity": 250, "unit": "g", "category": "pantry", "estimated_cost_usd": 1.75},
+      {"name": "greek yogurt", "quantity": 150, "unit": "g", "category": "dairy", "estimated_cost_usd": 1.80},
+      {"name": "brown rice", "quantity": 160, "unit": "g", "category": "grains", "estimated_cost_usd": 0.80},
+      {"name": "cherry tomatoes", "quantity": 100, "unit": "g", "category": "produce", "estimated_cost_usd": 1.50},
+      {"name": "cucumber", "quantity": 1, "unit": "count", "category": "produce", "estimated_cost_usd": 1.25},
+      {"name": "lemon", "quantity": 1, "unit": "count", "category": "produce", "estimated_cost_usd": 0.75},
+      {"name": "olive oil", "quantity": 20, "unit": "ml", "category": "condiments", "estimated_cost_usd": 0.40}
+    ]
+  },
+  {
+    "id": "rec_004",
+    "name": "Crispy Tofu & Bell Pepper Stir-Fry",
+    "meal_type": "dinner",
+    "servings": 2,
+    "prep_time_mins": 25,
+    "diet_tags": ["vegan", "vegetarian", "dairy-free", "high-protein", "budget"],
+    "allergens": ["soy", "gluten"],
+    "summary": "Golden pan-fried tofu tossed with bell peppers, carrots, garlic, and ginger-soy glaze over rice.",
+    "nutrition_per_serving": {
+      "calories": 480,
+      "protein_g": 24,
+      "carbs_g": 56,
+      "fat_g": 17,
+      "fiber_g": 7
+    },
+    "ingredients": [
+      {"name": "firm tofu", "quantity": 300, "unit": "g", "category": "protein", "estimated_cost_usd": 2.70},
+      {"name": "bell pepper", "quantity": 2, "unit": "count", "category": "produce", "estimated_cost_usd": 2.50},
+      {"name": "carrots", "quantity": 150, "unit": "g", "category": "produce", "estimated_cost_usd": 0.75},
+      {"name": "soy sauce", "quantity": 45, "unit": "ml", "category": "condiments", "estimated_cost_usd": 0.50},
+      {"name": "garlic", "quantity": 2, "unit": "count", "category": "produce", "estimated_cost_usd": 0.30},
+      {"name": "brown rice", "quantity": 180, "unit": "g", "category": "grains", "estimated_cost_usd": 0.90},
+      {"name": "fresh ginger", "quantity": 30, "unit": "g", "category": "produce", "estimated_cost_usd": 0.90}
+    ]
+  },
+  {
+    "id": "rec_005",
+    "name": "Thai Peanut Tofu Noodle Bowl",
+    "meal_type": "dinner",
+    "servings": 2,
+    "prep_time_mins": 25,
+    "diet_tags": ["vegan", "vegetarian", "dairy-free"],
+    "allergens": ["peanuts", "soy", "gluten"],
+    "summary": "Creamy spicy peanut sauce tossed with seared tofu, whole wheat noodles, carrots, and scallions.",
+    "nutrition_per_serving": {
+      "calories": 590,
+      "protein_g": 25,
+      "carbs_g": 68,
+      "fat_g": 24,
+      "fiber_g": 9
+    },
+    "ingredients": [
+      {"name": "firm tofu", "quantity": 250, "unit": "g", "category": "protein", "estimated_cost_usd": 2.25},
+      {"name": "peanut butter", "quantity": 60, "unit": "g", "category": "pantry", "estimated_cost_usd": 0.90},
+      {"name": "whole wheat pasta", "quantity": 200, "unit": "g", "category": "grains", "estimated_cost_usd": 1.40},
+      {"name": "carrots", "quantity": 120, "unit": "g", "category": "produce", "estimated_cost_usd": 0.60},
+      {"name": "soy sauce", "quantity": 30, "unit": "ml", "category": "condiments", "estimated_cost_usd": 0.35},
+      {"name": "lime", "quantity": 1, "unit": "count", "category": "produce", "estimated_cost_usd": 0.60}
+    ]
+  },
+  {
+    "id": "rec_006",
+    "name": "Black Bean & Bell Pepper Burrito Bowls",
+    "meal_type": "lunch",
+    "servings": 2,
+    "prep_time_mins": 20,
+    "diet_tags": ["vegetarian", "gluten-free", "budget"],
+    "allergens": ["dairy"],
+    "summary": "Smoky cumin black beans, sautéed peppers and onions over brown rice topped with cheddar and salsa.",
+    "nutrition_per_serving": {
+      "calories": 530,
+      "protein_g": 21,
+      "carbs_g": 72,
+      "fat_g": 17,
+      "fiber_g": 13
+    },
+    "ingredients": [
+      {"name": "black beans", "quantity": 300, "unit": "g", "category": "pantry", "estimated_cost_usd": 1.80},
+      {"name": "brown rice", "quantity": 180, "unit": "g", "category": "grains", "estimated_cost_usd": 0.90},
+      {"name": "bell pepper", "quantity": 1, "unit": "count", "category": "produce", "estimated_cost_usd": 1.25},
+      {"name": "yellow onion", "quantity": 1, "unit": "count", "category": "produce", "estimated_cost_usd": 0.70},
+      {"name": "cheddar cheese", "quantity": 60, "unit": "g", "category": "dairy", "estimated_cost_usd": 1.50},
+      {"name": "salsa", "quantity": 150, "unit": "g", "category": "condiments", "estimated_cost_usd": 2.20},
+      {"name": "avocado", "quantity": 1, "unit": "count", "category": "produce", "estimated_cost_usd": 1.75}
+    ]
+  },
+  {
+    "id": "rec_007",
+    "name": "Overnight Berry & Greek Yogurt Oats",
+    "meal_type": "breakfast",
+    "servings": 2,
+    "prep_time_mins": 10,
+    "diet_tags": ["vegetarian", "budget"],
+    "allergens": ["dairy"],
+    "summary": "Creamy rolled oats soaked with Greek yogurt, mixed berries, honey, and cinnamon.",
+    "nutrition_per_serving": {
+      "calories": 380,
+      "protein_g": 19,
+      "carbs_g": 58,
+      "fat_g": 8,
+      "fiber_g": 8
+    },
+    "ingredients": [
+      {"name": "rolled oats", "quantity": 120, "unit": "g", "category": "grains", "estimated_cost_usd": 0.75},
+      {"name": "greek yogurt", "quantity": 200, "unit": "g", "category": "dairy", "estimated_cost_usd": 2.40},
+      {"name": "mixed berries", "quantity": 150, "unit": "g", "category": "produce", "estimated_cost_usd": 3.50},
+      {"name": "honey", "quantity": 30, "unit": "ml", "category": "pantry", "estimated_cost_usd": 0.90}
+    ]
+  },
+  {
+    "id": "rec_008",
+    "name": "Tomato Garlic Whole Wheat Pasta",
+    "meal_type": "dinner",
+    "servings": 2,
+    "prep_time_mins": 20,
+    "diet_tags": ["vegan", "vegetarian", "dairy-free", "budget"],
+    "allergens": ["gluten"],
+    "summary": "Al dente whole wheat pasta tossed with blistered cherry tomatoes, garlic, spinach, and fresh basil.",
+    "nutrition_per_serving": {
+      "calories": 460,
+      "protein_g": 16,
+      "carbs_g": 74,
+      "fat_g": 12,
+      "fiber_g": 10
+    },
+    "ingredients": [
+      {"name": "whole wheat pasta", "quantity": 200, "unit": "g", "category": "grains", "estimated_cost_usd": 1.40},
+      {"name": "cherry tomatoes", "quantity": 200, "unit": "g", "category": "produce", "estimated_cost_usd": 3.00},
+      {"name": "spinach", "quantity": 80, "unit": "g", "category": "produce", "estimated_cost_usd": 1.60},
+      {"name": "garlic", "quantity": 3, "unit": "count", "category": "produce", "estimated_cost_usd": 0.45},
+      {"name": "olive oil", "quantity": 30, "unit": "ml", "category": "condiments", "estimated_cost_usd": 0.60},
+      {"name": "fresh basil", "quantity": 20, "unit": "g", "category": "produce", "estimated_cost_usd": 1.90}
+    ]
+  },
+  {
+    "id": "rec_009",
+    "name": "Walnut & Spinach Pesto Pasta",
+    "meal_type": "dinner",
+    "servings": 2,
+    "prep_time_mins": 20,
+    "diet_tags": ["vegetarian"],
+    "allergens": ["tree_nuts", "gluten", "dairy"],
+    "summary": "Toasted walnut and spinach pesto tossed with whole wheat pasta and aged parmesan.",
+    "nutrition_per_serving": {
+      "calories": 610,
+      "protein_g": 21,
+      "carbs_g": 68,
+      "fat_g": 29,
+      "fiber_g": 9
+    },
+    "ingredients": [
+      {"name": "whole wheat pasta", "quantity": 200, "unit": "g", "category": "grains", "estimated_cost_usd": 1.40},
+      {"name": "spinach", "quantity": 100, "unit": "g", "category": "produce", "estimated_cost_usd": 2.00},
+      {"name": "walnuts", "quantity": 80, "unit": "g", "category": "pantry", "estimated_cost_usd": 3.40},
+      {"name": "parmesan cheese", "quantity": 50, "unit": "g", "category": "dairy", "estimated_cost_usd": 2.80},
+      {"name": "garlic", "quantity": 2, "unit": "count", "category": "produce", "estimated_cost_usd": 0.30},
+      {"name": "olive oil", "quantity": 45, "unit": "ml", "category": "condiments", "estimated_cost_usd": 0.90}
+    ]
+  },
+  {
+    "id": "rec_010",
+    "name": "Herb-Crusted Salmon & Asparagus Plate",
+    "meal_type": "dinner",
+    "servings": 2,
+    "prep_time_mins": 30,
+    "diet_tags": ["omnivore", "pescatarian", "gluten-free", "dairy-free", "high-protein"],
+    "allergens": ["fish"],
+    "summary": "Oven-roasted wild salmon fillets with lemon-herb crust, roasted asparagus, and quinoa.",
+    "nutrition_per_serving": {
+      "calories": 580,
+      "protein_g": 44,
+      "carbs_g": 34,
+      "fat_g": 30,
+      "fiber_g": 6
+    },
+    "ingredients": [
+      {"name": "salmon fillets", "quantity": 360, "unit": "g", "category": "protein", "estimated_cost_usd": 14.50},
+      {"name": "asparagus", "quantity": 250, "unit": "g", "category": "produce", "estimated_cost_usd": 4.20},
+      {"name": "quinoa", "quantity": 160, "unit": "g", "category": "grains", "estimated_cost_usd": 2.60},
+      {"name": "lemon", "quantity": 1, "unit": "count", "category": "produce", "estimated_cost_usd": 0.75},
+      {"name": "olive oil", "quantity": 30, "unit": "ml", "category": "condiments", "estimated_cost_usd": 0.60},
+      {"name": "fresh dill", "quantity": 20, "unit": "g", "category": "produce", "estimated_cost_usd": 2.25}
+    ]
+  },
+  {
+    "id": "rec_011",
+    "name": "Garlic Butter Shrimp Scampi",
+    "meal_type": "dinner",
+    "servings": 2,
+    "prep_time_mins": 20,
+    "diet_tags": ["omnivore", "pescatarian", "high-protein"],
+    "allergens": ["shellfish", "dairy", "gluten"],
+    "summary": "Succulent jumbo shrimp sautéed in white wine garlic butter over pasta with parsley and lemon.",
+    "nutrition_per_serving": {
+      "calories": 560,
+      "protein_g": 38,
+      "carbs_g": 54,
+      "fat_g": 21,
+      "fiber_g": 5
+    },
+    "ingredients": [
+      {"name": "jumbo shrimp", "quantity": 350, "unit": "g", "category": "protein", "estimated_cost_usd": 13.50},
+      {"name": "whole wheat pasta", "quantity": 200, "unit": "g", "category": "grains", "estimated_cost_usd": 1.40},
+      {"name": "unsalted butter", "quantity": 45, "unit": "g", "category": "dairy", "estimated_cost_usd": 1.20},
+      {"name": "white cooking wine", "quantity": 120, "unit": "ml", "category": "condiments", "estimated_cost_usd": 3.50},
+      {"name": "garlic", "quantity": 4, "unit": "count", "category": "produce", "estimated_cost_usd": 0.60},
+      {"name": "lemon", "quantity": 1, "unit": "count", "category": "produce", "estimated_cost_usd": 0.75},
+      {"name": "parsley", "quantity": 20, "unit": "g", "category": "produce", "estimated_cost_usd": 1.75}
+    ]
+  },
+  {
+    "id": "rec_012",
+    "name": "Hearty Lentil & Carrot Vegetable Soup",
+    "meal_type": "lunch",
+    "servings": 4,
+    "prep_time_mins": 35,
+    "diet_tags": ["vegan", "vegetarian", "gluten-free", "dairy-free", "budget"],
+    "allergens": [],
+    "summary": "Cozy one-pot red lentil soup simmered with carrots, onions, garlic, and vegetable broth.",
+    "nutrition_per_serving": {
+      "calories": 320,
+      "protein_g": 17,
+      "carbs_g": 52,
+      "fat_g": 5,
+      "fiber_g": 12
+    },
+    "ingredients": [
+      {"name": "red lentils", "quantity": 250, "unit": "g", "category": "pantry", "estimated_cost_usd": 2.20},
+      {"name": "carrots", "quantity": 250, "unit": "g", "category": "produce", "estimated_cost_usd": 1.25},
+      {"name": "yellow onion", "quantity": 2, "unit": "count", "category": "produce", "estimated_cost_usd": 1.40},
+      {"name": "garlic", "quantity": 3, "unit": "count", "category": "produce", "estimated_cost_usd": 0.45},
+      {"name": "vegetable broth", "quantity": 1000, "unit": "ml", "category": "pantry", "estimated_cost_usd": 2.50},
+      {"name": "olive oil", "quantity": 20, "unit": "ml", "category": "condiments", "estimated_cost_usd": 0.40}
+    ]
+  },
+  {
+    "id": "rec_013",
+    "name": "Peanut Butter Banana Oatmeal",
+    "meal_type": "breakfast",
+    "servings": 2,
+    "prep_time_mins": 10,
+    "diet_tags": ["vegan", "vegetarian", "dairy-free", "budget"],
+    "allergens": ["peanuts"],
+    "summary": "Warm stovetop oats swirled with creamy peanut butter, sliced banana, and a pinch of cinnamon.",
+    "nutrition_per_serving": {
+      "calories": 420,
+      "protein_g": 14,
+      "carbs_g": 62,
+      "fat_g": 15,
+      "fiber_g": 9
+    },
+    "ingredients": [
+      {"name": "rolled oats", "quantity": 120, "unit": "g", "category": "grains", "estimated_cost_usd": 0.75},
+      {"name": "peanut butter", "quantity": 50, "unit": "g", "category": "pantry", "estimated_cost_usd": 0.75},
+      {"name": "banana", "quantity": 2, "unit": "count", "category": "produce", "estimated_cost_usd": 0.70},
+      {"name": "oat milk", "quantity": 400, "unit": "ml", "category": "dairy", "estimated_cost_usd": 1.80}
+    ]
+  },
+  {
+    "id": "rec_014",
+    "name": "Roasted Chicken & Root Veggie Sheet Pan",
+    "meal_type": "dinner",
+    "servings": 2,
+    "prep_time_mins": 35,
+    "diet_tags": ["omnivore", "gluten-free", "dairy-free", "high-protein", "budget"],
+    "allergens": [],
+    "summary": "One-pan roasted chicken thighs with sweet potatoes, carrots, onions, and rosemary.",
+    "nutrition_per_serving": {
+      "calories": 540,
+      "protein_g": 39,
+      "carbs_g": 42,
+      "fat_g": 24,
+      "fiber_g": 7
+    },
+    "ingredients": [
+      {"name": "chicken thighs", "quantity": 400, "unit": "g", "category": "protein", "estimated_cost_usd": 5.20},
+      {"name": "sweet potato", "quantity": 350, "unit": "g", "category": "produce", "estimated_cost_usd": 2.10},
+      {"name": "carrots", "quantity": 200, "unit": "g", "category": "produce", "estimated_cost_usd": 1.00},
+      {"name": "yellow onion", "quantity": 1, "unit": "count", "category": "produce", "estimated_cost_usd": 0.70},
+      {"name": "olive oil", "quantity": 30, "unit": "ml", "category": "condiments", "estimated_cost_usd": 0.60}
+    ]
+  },
+  {
+    "id": "rec_015",
+    "name": "Veggie Egg Fried Rice",
+    "meal_type": "lunch",
+    "servings": 2,
+    "prep_time_mins": 15,
+    "diet_tags": ["vegetarian", "dairy-free", "budget"],
+    "allergens": ["eggs", "soy", "gluten"],
+    "summary": "Quick skillet fried brown rice with scrambled eggs, frozen peas, carrots, and savory soy sauce.",
+    "nutrition_per_serving": {
+      "calories": 450,
+      "protein_g": 18,
+      "carbs_g": 60,
+      "fat_g": 15,
+      "fiber_g": 7
+    },
+    "ingredients": [
+      {"name": "brown rice", "quantity": 200, "unit": "g", "category": "grains", "estimated_cost_usd": 1.00},
+      {"name": "eggs", "quantity": 4, "unit": "count", "category": "dairy", "estimated_cost_usd": 1.60},
+      {"name": "carrots", "quantity": 100, "unit": "g", "category": "produce", "estimated_cost_usd": 0.50},
+      {"name": "frozen peas", "quantity": 120, "unit": "g", "category": "produce", "estimated_cost_usd": 1.20},
+      {"name": "soy sauce", "quantity": 30, "unit": "ml", "category": "condiments", "estimated_cost_usd": 0.35},
+      {"name": "garlic", "quantity": 2, "unit": "count", "category": "produce", "estimated_cost_usd": 0.30}
+    ]
+  },
+  {
+    "id": "rec_016",
+    "name": "Steakhouse Ribeye & Truffle Mash",
+    "meal_type": "dinner",
+    "servings": 2,
+    "prep_time_mins": 40,
+    "diet_tags": ["omnivore", "gluten-free", "high-protein"],
+    "allergens": ["dairy"],
+    "summary": "Seared prime ribeye steaks served with creamy buttered Yukon gold mash and sautéed broccolini.",
+    "nutrition_per_serving": {
+      "calories": 790,
+      "protein_g": 52,
+      "carbs_g": 38,
+      "fat_g": 48,
+      "fiber_g": 5
+    },
+    "ingredients": [
+      {"name": "ribeye steak", "quantity": 450, "unit": "g", "category": "protein", "estimated_cost_usd": 22.00},
+      {"name": "yukon gold potatoes", "quantity": 450, "unit": "g", "category": "produce", "estimated_cost_usd": 3.00},
+      {"name": "broccolini", "quantity": 220, "unit": "g", "category": "produce", "estimated_cost_usd": 4.50},
+      {"name": "unsalted butter", "quantity": 60, "unit": "g", "category": "dairy", "estimated_cost_usd": 1.60},
+      {"name": "heavy cream", "quantity": 120, "unit": "ml", "category": "dairy", "estimated_cost_usd": 2.40}
+    ]
+  }
+]

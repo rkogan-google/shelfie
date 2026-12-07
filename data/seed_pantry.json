@@ -1,0 +1,142 @@
+[
+  {
+    "name": "spinach",
+    "quantity": 200,
+    "unit": "g",
+    "category": "produce",
+    "expires_in_days": 1
+  },
+  {
+    "name": "chicken thighs",
+    "quantity": 600,
+    "unit": "g",
+    "category": "protein",
+    "expires_in_days": 2
+  },
+  {
+    "name": "greek yogurt",
+    "quantity": 350,
+    "unit": "g",
+    "category": "dairy",
+    "expires_in_days": 2
+  },
+  {
+    "name": "cherry tomatoes",
+    "quantity": 300,
+    "unit": "g",
+    "category": "produce",
+    "expires_in_days": 3
+  },
+  {
+    "name": "firm tofu",
+    "quantity": 400,
+    "unit": "g",
+    "category": "protein",
+    "expires_in_days": 3
+  },
+  {
+    "name": "bell pepper",
+    "quantity": 3,
+    "unit": "count",
+    "category": "produce",
+    "expires_in_days": 4
+  },
+  {
+    "name": "lemon",
+    "quantity": 3,
+    "unit": "count",
+    "category": "produce",
+    "expires_in_days": 7
+  },
+  {
+    "name": "eggs",
+    "quantity": 10,
+    "unit": "count",
+    "category": "dairy",
+    "expires_in_days": 10
+  },
+  {
+    "name": "cheddar cheese",
+    "quantity": 200,
+    "unit": "g",
+    "category": "dairy",
+    "expires_in_days": 12
+  },
+  {
+    "name": "carrots",
+    "quantity": 400,
+    "unit": "g",
+    "category": "produce",
+    "expires_in_days": 14
+  },
+  {
+    "name": "garlic",
+    "quantity": 8,
+    "unit": "count",
+    "category": "produce",
+    "expires_in_days": 14
+  },
+  {
+    "name": "yellow onion",
+    "quantity": 4,
+    "unit": "count",
+    "category": "produce",
+    "expires_in_days": 21
+  },
+  {
+    "name": "rolled oats",
+    "quantity": 500,
+    "unit": "g",
+    "category": "grains",
+    "expires_in_days": 90
+  },
+  {
+    "name": "brown rice",
+    "quantity": 800,
+    "unit": "g",
+    "category": "grains",
+    "expires_in_days": 120
+  },
+  {
+    "name": "peanut butter",
+    "quantity": 250,
+    "unit": "g",
+    "category": "pantry",
+    "expires_in_days": 120
+  },
+  {
+    "name": "black beans",
+    "quantity": 400,
+    "unit": "g",
+    "category": "pantry",
+    "expires_in_days": 180
+  },
+  {
+    "name": "chickpeas",
+    "quantity": 400,
+    "unit": "g",
+    "category": "pantry",
+    "expires_in_days": 180
+  },
+  {
+    "name": "whole wheat pasta",
+    "quantity": 500,
+    "unit": "g",
+    "category": "grains",
+    "expires_in_days": 180
+  },
+  {
+    "name": "olive oil",
+    "quantity": 500,
+    "unit": "ml",
+    "category": "condiments",
+    "expires_in_days": 180
+  },
+  {
+    "name": "soy sauce",
+    "quantity": 250,
+    "unit": "ml",
+    "category": "condiments",
+    "expires_in_days": 180
+  }
+]

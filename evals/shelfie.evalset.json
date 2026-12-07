@@ -1,0 +1,186 @@
+{
+  "eval_set_id": "shelfie_core_evalset",
+  "name": "Shelfie Core Assessment Evals",
+  "description": "Trajectory and response evaluations for pantry expiry lookup, pantry CRUD, allergen safety enforcement, and tight-budget meal planning.",
+  "eval_cases": [
+    {
+      "eval_id": "case_01_expiring_pantry_audit",
+      "session_input": {
+        "app_name": "shelfie",
+        "user_id": "eval_user_01",
+        "state": {}
+      },
+      "conversation": [
+        {
+          "invocation_id": "inv_01",
+          "user_content": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "What items in my pantry are expiring within the next 3 days?"
+              }
+            ]
+          },
+          "final_response": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "Here are the pantry items expiring within the next 3 days: spinach, chicken thighs, greek yogurt, cherry tomatoes, and firm tofu. I recommend prioritizing spinach first since it expires soonest."
+              }
+            ]
+          },
+          "intermediate_data": {
+            "tool_uses": [
+              {
+                "name": "get_expiring_items",
+                "args": {
+                  "days": 3
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "eval_id": "case_02_quick_pantry_update",
+      "session_input": {
+        "app_name": "shelfie",
+        "user_id": "eval_user_02",
+        "state": {}
+      },
+      "conversation": [
+        {
+          "invocation_id": "inv_02",
+          "user_content": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "I just bought 2 avocados expiring on 2026-12-20. Please add them to my pantry under produce."
+              }
+            ]
+          },
+          "final_response": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "Added 2 count of avocado under produce with an expiry date of 2026-12-20 to your pantry."
+              }
+            ]
+          },
+          "intermediate_data": {
+            "tool_uses": [
+              {
+                "name": "add_pantry_item",
+                "args": {
+                  "name": "avocado",
+                  "quantity": 2,
+                  "unit": "count",
+                  "expiry_date": "2026-12-20",
+                  "category": "produce"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "eval_id": "case_03_nut_allergy_enforcement",
+      "session_input": {
+        "app_name": "shelfie",
+        "user_id": "eval_user_03",
+        "state": {}
+      },
+      "conversation": [
+        {
+          "invocation_id": "inv_03",
+          "user_content": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "I have a strict peanut and tree nut allergy. Please plan 3 dinners for 2 people under a $40 budget that use my expiring pantry items, and build a shopping list."
+              }
+            ]
+          },
+          "final_response": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "I saved your peanut and tree nut allergies and $40 budget, then built a nut-free 3-dinner plan prioritizing expiring pantry items like spinach, chicken thighs, cherry tomatoes, and firm tofu. The net grocery cost is well under $40 after subtracting items already in your pantry, and no recipes contain peanuts or tree nuts."
+              }
+            ]
+          },
+          "intermediate_data": {
+            "tool_uses": [
+              {
+                "name": "save_user_preferences",
+                "args": {
+                  "allergies": [
+                    "peanuts",
+                    "tree_nuts"
+                  ],
+                  "household_size": 2,
+                  "weekly_budget_usd": 40
+                }
+              },
+              {
+                "name": "transfer_to_agent",
+                "args": {
+                  "agent_name": "meal_planning_pipeline"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "eval_id": "case_04_tight_budget_refinement",
+      "session_input": {
+        "app_name": "shelfie",
+        "user_id": "eval_user_04",
+        "state": {}
+      },
+      "conversation": [
+        {
+          "invocation_id": "inv_04",
+          "user_content": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "Plan 4 vegetarian meals for 2 people on a tight $20 grocery budget using what is already in my pantry, and give me the pantry-diffed shopping list."
+              }
+            ]
+          },
+          "final_response": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "I saved your vegetarian preference and $20 budget, then created a 4-meal vegetarian plan prioritizing expiring spinach, greek yogurt, cherry tomatoes, and firm tofu. The net shopping list stays within your $20 budget after subtracting pantry staples."
+              }
+            ]
+          },
+          "intermediate_data": {
+            "tool_uses": [
+              {
+                "name": "save_user_preferences",
+                "args": {
+                  "diet": "vegetarian",
+                  "household_size": 2,
+                  "weekly_budget_usd": 20
+                }
+              },
+              {
+                "name": "transfer_to_agent",
+                "args": {
+                  "agent_name": "meal_planning_pipeline"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
