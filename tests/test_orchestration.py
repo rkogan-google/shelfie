@@ -21,9 +21,16 @@ from shelfie.observability.callbacks import (
     after_model_callback,
     after_tool_callback,
     before_agent_callback,
+    before_model_callback,
 )
 from shelfie.observability.tracing import JsonlSpanExporter, configure_tracing, get_tracer
+from shelfie.routing import ModelTier, select_model_for_agent, select_runtime_model
 from tests.conftest import FakeContext, FakeTool
+
+
+@dataclass
+class _FakeLlmRequest:
+    model: str | None = None
 
 
 @dataclass
@@ -52,6 +59,15 @@ class TestWorkflowWiring:
         assert root.model == "gemini-3.8-flash"
         assert len(root.sub_agents) == 1
 
+        # Verify declarative ADK HITL confirmation hook on destructive pantry cleanup tool.
+        confirm_tools = [
+            t
+            for t in root.tools
+            if isinstance(t, FunctionTool) and t.name == "clear_expired_pantry_items"
+        ]
+        assert len(confirm_tools) == 1
+        assert confirm_tools[0]._require_confirmation is True
+
         pipeline = root.sub_agents[0]
         assert isinstance(pipeline, SequentialAgent)
         assert pipeline.name == "meal_planning_pipeline"
@@ -67,6 +83,8 @@ class TestWorkflowWiring:
             "pantry_auditor_agent",
             "recipe_scout_agent",
         ]
+        assert gather.sub_agents[0].model == "gemini-3.8-flash"  # type: ignore[attr-defined]
+        assert gather.sub_agents[1].model == "gemini-3.8-flash"  # type: ignore[attr-defined]
         assert gather.sub_agents[0].output_key == "pantry_audit"  # type: ignore[attr-defined]
         assert gather.sub_agents[1].output_key == "candidate_recipes"  # type: ignore[attr-defined]
 
@@ -77,11 +95,15 @@ class TestWorkflowWiring:
             "meal_planner_agent",
             "budget_nutrition_critic_agent",
         ]
+        # Complex planning & adversarial critique route to the reasoning tier model.
+        assert refine.sub_agents[0].model == "gemini-3.8-pro"  # type: ignore[attr-defined]
+        assert refine.sub_agents[1].model == "gemini-3.8-pro"  # type: ignore[attr-defined]
         assert refine.sub_agents[0].output_key == "draft_meal_plan"  # type: ignore[attr-defined]
         assert refine.sub_agents[1].output_key == "critic_feedback"  # type: ignore[attr-defined]
 
         formatter = pipeline.sub_agents[2]
         assert isinstance(formatter, LlmAgent)
+        assert formatter.model == "gemini-3.8-flash"
         assert formatter.output_key == "final_shopping_list_summary"
 
     def test_mcp_toggle_wires_mcp_toolset(self, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -206,3 +228,67 @@ class TestEvalSetValidity:
         eval_set = EvalSet.model_validate(raw)
         assert eval_set.eval_set_id == "shelfie_core_evalset"
         assert len(eval_set.eval_cases) >= 4
+
+
+class TestStrategicModelRouting:
+    """Verify tiered static and dynamic model routing behavior."""
+
+    def test_static_tier_policy_routes_fast_vs_reasoning_agents(self) -> None:
+        cfg = load_config()
+        coord = select_model_for_agent("shelfie_coordinator", cfg)
+        planner = select_model_for_agent("meal_planner_agent", cfg)
+        critic = select_model_for_agent("budget_nutrition_critic_agent", cfg)
+
+        assert coord.tier == ModelTier.FAST
+        assert coord.model_name == "gemini-3.8-flash"
+        assert planner.tier == ModelTier.REASONING
+        assert planner.model_name == "gemini-3.8-pro"
+        assert critic.tier == ModelTier.REASONING
+        assert critic.model_name == "gemini-3.8-pro"
+
+    def test_before_model_callback_dynamically_escalates_on_complexity(
+        self, fake_context: FakeContext
+    ) -> None:
+        req_normal = _FakeLlmRequest(model="gemini-3.8-flash")
+        before_model_callback(fake_context, req_normal)  # type: ignore[arg-type]
+        assert req_normal.model == "gemini-3.8-flash"
+        assert fake_context.state["last_model_route"]["escalated"] is False
+
+        # Trigger dynamic escalation after a guardrail block.
+        fake_context.state["temp:guardrail_blocked"] = True
+        req_escalated = _FakeLlmRequest(model="gemini-3.8-flash")
+        before_model_callback(fake_context, req_escalated)  # type: ignore[arg-type]
+        assert req_escalated.model == "gemini-3.8-pro"
+        assert fake_context.state["last_model_route"]["escalated"] is True
+        assert fake_context.state["last_model_route"]["reason"] == "escalated_after_guardrail_block"
+
+        # Multi-allergen scouting (>= 3 allergies) also escalates to reasoning tier.
+        multi_allergy_route = select_runtime_model(
+            "recipe_scout_agent",
+            state={"active_allergies": ["peanuts", "dairy", "gluten"]},
+        )
+        assert multi_allergy_route.tier == ModelTier.REASONING
+        assert multi_allergy_route.escalated is True
+
+
+class TestTerraformIaC:
+    """Verify Terraform IaC modules exist and follow basic hygiene rules."""
+
+    def test_terraform_files_exist_and_define_core_resources(self) -> None:
+        tf_dir = PROJECT_ROOT / "infra" / "terraform"
+        expected = [
+            "versions.tf",
+            "variables.tf",
+            "main.tf",
+            "outputs.tf",
+            "terraform.tfvars.example",
+            "README.md",
+        ]
+        for filename in expected:
+            assert (tf_dir / filename).exists(), f"Missing {filename}"
+
+        main_tf = (tf_dir / "main.tf").read_text(encoding="utf-8")
+        assert 'resource "google_cloud_run_v2_service" "shelfie"' in main_tf
+        assert 'resource "google_secret_manager_secret" "google_api_key"' in main_tf
+        assert 'resource "google_artifact_registry_repository" "shelfie"' in main_tf
+        assert 'resource "google_service_account" "shelfie_runtime"' in main_tf

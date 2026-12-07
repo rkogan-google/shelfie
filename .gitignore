@@ -12,5 +12,10 @@ __pycache__/
 htmlcov/
 *.egg-info/
 .adk/
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
 traces.jsonl
 .DS_Store

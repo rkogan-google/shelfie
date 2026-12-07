@@ -436,3 +436,44 @@ def consume_pantry_item(name: str, quantity: float) -> dict[str, Any]:
                 f"{remaining} {existing['unit']} remaining."
             ),
         ).model_dump()
+
+
+def clear_expired_pantry_items() -> dict[str, Any]:
+    """Delete all pantry items whose expiry_date is strictly before today.
+
+    Because bulk deletion mutates stored inventory irreversibly, this tool is wrapped
+    in an ADK `FunctionTool(..., require_confirmation=True)` so a human must explicitly
+    approve before deletion runs.
+
+    Returns:
+        Structured dict with 'status', 'data' (removed item names and count), and 'message'.
+    """
+    today_iso = date.today().isoformat()
+    resolved = init_pantry_db()
+    with _connect(resolved) as conn:
+        rows = conn.execute(
+            "SELECT id, name, quantity, unit, expiry_date FROM pantry_items WHERE expiry_date < ?",
+            (today_iso,),
+        ).fetchall()
+        removed_items = [
+            {
+                "name": str(r["name"]),
+                "quantity": float(r["quantity"]),
+                "unit": str(r["unit"]),
+                "expiry_date": str(r["expiry_date"]),
+            }
+            for r in rows
+        ]
+        if removed_items:
+            conn.execute("DELETE FROM pantry_items WHERE expiry_date < ?", (today_iso,))
+            conn.commit()
+
+    return ToolResponse(
+        status="ok",
+        data={"removed_count": len(removed_items), "removed_items": removed_items},
+        message=(
+            f"Removed {len(removed_items)} expired pantry item(s)."
+            if removed_items
+            else "No expired pantry items found to remove."
+        ),
+    ).model_dump()

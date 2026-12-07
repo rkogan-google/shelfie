@@ -1,0 +1,19 @@
+# Copy to terraform.tfvars (gitignored) and replace with your own GCP project values.
+project_id      = "your-gcp-project-id"
+region          = "us-central1"
+service_name    = "shelfie"
+container_image = "us-central1-docker.pkg.dev/your-gcp-project-id/shelfie/shelfie:latest"
+
+# Strategic model routing tiers
+fast_model      = "gemini-3.8-flash"
+reasoning_model = "gemini-3.8-pro"
+
+# Set to "vertex_ai" and populate vertex_agent_engine_id for managed Memory Bank
+memory_backend         = "in_memory"
+vertex_agent_engine_id = ""
+
+# Human-in-the-loop spend approval threshold
+approval_threshold_usd = 30
+
+# Keep false for IAM-authenticated Cloud Run; set true only for public demos
+allow_unauthenticated = false

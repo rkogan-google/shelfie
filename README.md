@@ -6,46 +6,71 @@ Shelfie is a multi-agent **Concierge Agent** built with the [Google Agent Develo
 
 **Problem:** Planning weekly meals around ingredients already in your pantry, household allergies/dietary constraints, nutrition goals, and a strict grocery budget is tedious—and routinely leads to forgotten produce going bad and overspending at the store.
 
-**Solution:** Shelfie orchestrates specialized ADK agents over a deterministic SQLite pantry store and synthetic recipe catalog:
-- Audits expiring pantry items and scouts allergen-safe candidate recipes **in parallel**.
-- Iteratively refines the weekly meal plan inside a **critic loop** using exact Python tool math (never LLM mental math) until allergen safety, budget limits, expiring-item utilization, and protein targets all pass.
-- Generates an aisle-grouped **pantry-diffed shopping list** showing exact grocery spend and food-waste savings.
-- Persists household allergies, budget, and preferences across sessions alongside ADK `MemoryService` recall and full OpenTelemetry tracing.
+**Solution:** Shelfie orchestrates specialized ADK agents with **strategic multi-model routing** and **human-in-the-loop (HITL) confirmation hooks** over a deterministic SQLite pantry store and synthetic recipe catalog:
+- Audits expiring pantry items and scouts allergen-safe candidate recipes **in parallel** on the low-latency `FAST` model tier (`gemini-3.8-flash`).
+- Iteratively refines the weekly meal plan inside a **critic loop** on the `REASONING` model tier (`gemini-3.8-pro`) using exact Python tool math (never LLM mental math) until allergen safety, budget limits, expiring-item utilization, and protein targets all pass.
+- Dynamically escalates `FAST`-tier agents to the `REASONING` tier inside `before_model_callback` whenever guardrail blocks, repeated tool errors, or strict multi-allergen constraints occur.
+- Enforces explicit **Human-in-the-Loop (HITL)** sign-off via ADK's `request_confirmation` / `FunctionTool(..., require_confirmation=True)` before committing pantry deductions, approving high-value spend, or bulk-deleting expired items.
+- Provisions production GCP infrastructure declaratively via **Terraform** (`infra/terraform/`) alongside GitHub Actions CI.
 
 ## Architecture
 
 ```mermaid
 flowchart TD
-    User["User Request"] --> Coord["shelfie_coordinator (LlmAgent)"]
+    User["User Request"] --> Coord["shelfie_coordinator (LlmAgent | FAST: gemini-3.8-flash)"]
 
     Coord -->|"Quick Pantry CRUD"| PantryTools["Pantry Tools (SQLite / Optional MCPToolset)"]
+    Coord -->|"Bulk Delete Expired (HITL)"| ClearExpired["clear_expired_pantry_items (require_confirmation=True)"]
     Coord -->|"Preferences & Recall"| MemoryLayer["Preferences Store + ADK load_memory"]
     Coord -->|"Plan Weekly Meals"| Pipeline["meal_planning_pipeline (SequentialAgent)"]
 
     subgraph Pipeline["meal_planning_pipeline (SequentialAgent)"]
         direction TB
         subgraph Gather["1. gather_stage (ParallelAgent)"]
-            Auditor["pantry_auditor_agent -> state['pantry_audit']"]
-            Scout["recipe_scout_agent -> state['candidate_recipes']"]
+            Auditor["pantry_auditor_agent (FAST) -> state['pantry_audit']"]
+            Scout["recipe_scout_agent (FAST, auto-escalates >=3 allergies) -> state['candidate_recipes']"]
         end
 
         subgraph Refine["2. refine_stage (LoopAgent, max_iterations=3)"]
-            Planner["meal_planner_agent -> state['draft_meal_plan']"]
-            Critic["budget_nutrition_critic_agent -> state['critic_feedback']"]
+            Planner["meal_planner_agent (REASONING: gemini-3.8-pro) -> state['draft_meal_plan']"]
+            Critic["budget_nutrition_critic_agent (REASONING: gemini-3.8-pro) -> state['critic_feedback']"]
             Planner --> Critic
             Critic -->|"Issues found -> refine"| Planner
         end
 
-        Formatter["3. shopping_list_agent -> state['final_shopping_list_summary']"]
+        Formatter["3. shopping_list_agent (FAST) -> build_shopping_list + HITL commit hook"]
         Gather --> Refine
         Critic -->|"validate_meal_plan approved -> exit_loop (escalate=True)"| Formatter
     end
 
+    Formatter -->|"Human Approval (request_confirmation)"| Commit["commit_meal_plan_and_shopping_list -> Deduct Pantry"]
     PantryTools --> SQLite[("SQLite Pantry & Preferences DB")]
+    ClearExpired --> SQLite
+    Commit --> SQLite
     MemoryLayer --> SQLite
     MemoryLayer --> MemSvc["ADK MemoryService (InMemory / Vertex AI Memory Bank)"]
-    Coord -.->|"Callbacks + Guardrails"| Obs["Structured JSON Logs + OpenTelemetry (JSONL / OTLP)"]
+    Coord -.->|"Model Router + Guardrails + Callbacks"| Obs["Structured JSON Logs + OpenTelemetry (JSONL / OTLP)"]
 ```
+
+## Strategic Model Routing Policy
+
+Implemented in [shelfie/routing.py](shelfie/routing.py) and enforced dynamically in [shelfie/observability/callbacks.py](shelfie/observability/callbacks.py) (`before_model_callback`):
+
+| Agent / Condition | Tier | Default Model | Rationale |
+| :--- | :--- | :--- | :--- |
+| `shelfie_coordinator` | `FAST` | `gemini-3.8-flash` | Low-latency intent routing and single-step pantry CRUD |
+| `pantry_auditor_agent` | `FAST` | `gemini-3.8-flash` | Straightforward SQLite expiry & inventory lookup |
+| `recipe_scout_agent` | `FAST` (auto-escalates) | `gemini-3.8-flash` | Structured catalog filtering; auto-escalates to `REASONING` if >= 3 allergies are active |
+| `meal_planner_agent` | `REASONING` | `gemini-3.8-pro` | Multi-constraint optimization across budget, expiry dates, variety, and macros |
+| `budget_nutrition_critic_agent` | `REASONING` | `gemini-3.8-pro` | Adversarial verification and targeted recipe-swap feedback |
+| `shopping_list_agent` | `FAST` | `gemini-3.8-flash` | Deterministic shopping list summary and HITL commit prompting |
+| Any agent after guardrail block or >= 2 tool errors | `REASONING` (escalated) | `gemini-3.8-pro` | Dynamic runtime escalation via `before_model_callback` for reliable recovery |
+
+## Human-in-the-Loop (HITL) Confirmation Hooks
+
+Shelfie uses ADK's native confirmation protocol so high-impact state mutations never execute silently:
+1. **Meal Plan Commit & Pantry Deduction (`commit_meal_plan_and_shopping_list`)**: Calls `tool_context.request_confirmation(hint=..., payload=...)` with exact net spend, budget comparison, and pantry deductions before mutating SQLite or approving spend above `SHELFIE_APPROVAL_THRESHOLD_USD` (default `$30`). Inspects `tool_context.tool_confirmation.confirmed` to commit or abort cleanly.
+2. **Bulk Expired Item Deletion (`clear_expired_pantry_items`)**: Wrapped in `FunctionTool(clear_expired_pantry_items, require_confirmation=True)` on `shelfie_coordinator` so irreversible bulk deletion always requires explicit human sign-off.
 
 ## Assessment Criteria Map
 
@@ -53,9 +78,9 @@ flowchart TD
 | :--- | :--- | :--- |
 | **Tool & Interface Design** | Strict Pydantic v2 schemas, consistent `{"status", "data", "message"}` envelopes, input validation, deterministic SQLite pantry CRUD, exact grocery/nutrition math tools, and a toggleable local stdio MCP server (`McpToolset`). | [shelfie/schemas.py](shelfie/schemas.py), [shelfie/tools/pantry_tools.py](shelfie/tools/pantry_tools.py), [shelfie/tools/recipe_tools.py](shelfie/tools/recipe_tools.py), [shelfie/tools/shopping_tools.py](shelfie/tools/shopping_tools.py), [shelfie/tools/mcp_pantry_server.py](shelfie/tools/mcp_pantry_server.py) |
 | **Context & Memory** | Compact `output_key` handoffs (`pantry_audit`, `candidate_recipes`, `draft_meal_plan`, `critic_feedback`, `final_shopping_list`), SQLite-backed `save_user_preferences`/`get_user_preferences`, ADK `load_memory`, automatic `add_session_to_memory` in `after_agent_callback`, and `InMemoryMemoryService` → `VertexAiMemoryBankService` swap via config. | [shelfie/memory/preferences.py](shelfie/memory/preferences.py), [shelfie/observability/callbacks.py](shelfie/observability/callbacks.py), [shelfie/config.py](shelfie/config.py) |
-| **Orchestration & Logic** | Root coordinator routing between direct pantry CRUD and `SequentialAgent(ParallelAgent -> LoopAgent -> ShoppingListAgent)`. Code-enforced allergen guardrails in `before_tool_callback` + `search_recipes` + `validate_meal_plan`, plus a code-enforced `exit_loop` invariant that blocks premature escalation. | [shelfie/agent.py](shelfie/agent.py), [shelfie/observability/callbacks.py](shelfie/observability/callbacks.py) |
-| **Observability & Tracing** | OpenTelemetry SDK spans exported to local `traces.jsonl` (or OTLP/Cloud Trace when `OTEL_EXPORTER_OTLP_ENDPOINT` is set), structured JSON agent/tool/model callbacks logging latency and token counts with secret redaction, plus an ADK `.evalset.json` suite. | [shelfie/observability/tracing.py](shelfie/observability/tracing.py), [shelfie/observability/callbacks.py](shelfie/observability/callbacks.py), [evals/shelfie.evalset.json](evals/shelfie.evalset.json), [evals/run_evals.py](evals/run_evals.py) |
-| **Infrastructure & CI/CD** | Clean `pyproject.toml`, zero-API-key `pytest` suite with coverage, Ruff lint/format + Mypy typecheck, non-root Cloud Run–ready `Dockerfile`, and automated GitHub Actions CI. | [pyproject.toml](pyproject.toml), [Dockerfile](Dockerfile), [.github/workflows/ci.yml](.github/workflows/ci.yml), [tests/](tests/) |
+| **Orchestration & Logic** | Root coordinator routing between direct pantry CRUD and `SequentialAgent(ParallelAgent -> LoopAgent -> ShoppingListAgent)`, **strategic multi-model routing** (`FAST` vs `REASONING` + dynamic escalation in `before_model_callback`), **explicit HITL confirmation hooks** (`request_confirmation` + `require_confirmation=True`), code-enforced allergen guardrails, and an un-bypassable `exit_loop` invariant. | [shelfie/agent.py](shelfie/agent.py), [shelfie/routing.py](shelfie/routing.py), [shelfie/tools/shopping_tools.py](shelfie/tools/shopping_tools.py), [shelfie/observability/callbacks.py](shelfie/observability/callbacks.py) |
+| **Observability & Tracing** | OpenTelemetry SDK spans (including routing, guardrail, and HITL spans) exported to local `traces.jsonl` (or OTLP/Cloud Trace when `OTEL_EXPORTER_OTLP_ENDPOINT` is set), structured JSON agent/tool/model callbacks with secret/PII redaction, plus an ADK `.evalset.json` suite. | [shelfie/observability/tracing.py](shelfie/observability/tracing.py), [shelfie/observability/callbacks.py](shelfie/observability/callbacks.py), [evals/shelfie.evalset.json](evals/shelfie.evalset.json), [evals/run_evals.py](evals/run_evals.py) |
+| **Infrastructure & CI/CD** | Clean `pyproject.toml`, zero-API-key `pytest` suite with coverage, Ruff + Mypy, non-root Cloud Run–ready `Dockerfile`, declarative **Terraform IaC** (`infra/terraform/`) for Cloud Run + Secret Manager + Artifact Registry + least-privilege IAM, and GitHub Actions CI (`lint-typecheck-test`, `terraform-validate`, `docker-smoke`). | [pyproject.toml](pyproject.toml), [Dockerfile](Dockerfile), [infra/terraform/main.tf](infra/terraform/main.tf), [.github/workflows/ci.yml](.github/workflows/ci.yml), [tests/](tests/) |
 
 ## Quickstart
 
@@ -69,7 +94,7 @@ cp .env.example .env
 # Edit .env and set GOOGLE_API_KEY=<your-google-ai-studio-key>
 ```
 
-Shelfie defaults to `gemini-3.8-flash` (configurable via `SHELFIE_MODEL` in `.env`).
+Shelfie routes routine turns to `SHELFIE_FAST_MODEL` (default `gemini-3.8-flash`) and planning/critique turns to `SHELFIE_REASONING_MODEL` (default `gemini-3.8-pro`).
 
 ### 2. Run Locally with ADK Web UI
 
@@ -83,6 +108,7 @@ Open the local URL printed by ADK, choose **shelfie**, and try prompts such as:
 - *"What is expiring in my pantry over the next 3 days?"*
 - *"I just bought 2 avocados expiring on 2026-12-20."*
 - *"I have a peanut and tree nut allergy. Plan 4 dinners for 2 people under $35 using my expiring pantry items, and build my shopping list."*
+- *"Commit that meal plan and deduct the ingredients from my pantry."* (triggers the ADK HITL confirmation prompt)
 
 ### 3. Optional: Enable Local MCP Pantry Server
 
@@ -118,58 +144,36 @@ python evals/run_evals.py
 
 ## Observability & Sample Trace Output
 
-Every turn emits structured JSON logs (`agent_start`, `tool_start`, `tool_end`, `guardrail_block`, `model_response`, `agent_end`, `memory_ingested`) with wall-clock latency and token usage, and writes OpenTelemetry spans to `traces.jsonl`:
+Every turn emits structured JSON logs (`agent_start`, `model_routed`, `tool_start`, `tool_end`, `guardrail_block`, `model_response`, `agent_end`, `memory_ingested`) with wall-clock latency and token usage, and writes OpenTelemetry spans to `traces.jsonl`:
 
 ```json
-{"attributes": {"shelfie.tool": "build_shopping_list"}, "duration_ms": 2.41, "name": "shelfie.guardrail.allergen_block", "status": "UNSET", "trace_id": "..."}
+{"attributes": {"shelfie.agent": "meal_planner_agent", "shelfie.escalated": false, "shelfie.model": "gemini-3.8-pro", "shelfie.model_tier": "reasoning"}, "duration_ms": 0.14, "name": "shelfie.routing.model_selected", "status": "UNSET", "trace_id": "..."}
 ```
 
 To export spans to any OTLP collector or Cloud Trace, set `OTEL_EXPORTER_OTLP_ENDPOINT` in your environment.
 
-## Sample Interaction Transcript
+## Infrastructure as Code (Terraform) & Deployment
 
-```text
-User: I have a peanut and tree nut allergy. Plan 3 dinners for 2 people under $30
-      prioritizing expiring pantry items, and give me the shopping list.
+### Declarative Provisioning with Terraform
 
-[shelfie_coordinator] -> save_user_preferences(allergies=["peanuts", "tree_nuts"], household_size=2, weekly_budget_usd=30)
-[shelfie_coordinator] -> transfer_to_agent("meal_planning_pipeline")
-  ├── [gather_stage | ParallelAgent]
-  │     ├── [pantry_auditor_agent] -> Expiring <=3d: spinach (1d), chicken thighs (2d),
-  │     │                              greek yogurt (2d), cherry tomatoes (3d), firm tofu (3d)
-  │     └── [recipe_scout_agent]   -> search_recipes(exclude_allergens=["peanuts", "tree_nuts"])
-  │                                    (Excluded 3 nut recipes in code)
-  ├── [refine_stage | LoopAgent]
-  │     ├── [meal_planner_agent]   -> Drafts rec_001, rec_004, rec_008
-  │     │                              estimate_plan_cost -> gross $29.95, pantry savings $27.15, net $2.80
-  │     └── [budget_nutrition_critic_agent] -> validate_meal_plan -> approved=True -> exit_loop()
-  └── [shopping_list_agent]        -> build_shopping_list -> 2 items to buy ($2.80 net vs $30.00 budget)
+See [infra/terraform/README.md](infra/terraform/README.md) for full details. The Terraform configuration in [infra/terraform/](infra/terraform/) provisions required GCP APIs, a least-privilege runtime service account, an Artifact Registry Docker repository, a Secret Manager secret for `GOOGLE_API_KEY`, and the Cloud Run v2 service:
 
-Shelfie:
-- Night 1: Lemon Garlic Chicken & Spinach Skillet (rec_001) — uses expiring spinach, chicken thighs, cherry tomatoes
-- Night 2: Crispy Tofu & Bell Pepper Stir-Fry (rec_004) — uses expiring firm tofu & bell peppers
-- Night 3: Tomato Garlic Whole Wheat Pasta (rec_008) — uses remaining cherry tomatoes & spinach
-- Shopping List ($2.80 net; $27.15 saved from pantry):
-  - Produce: fresh ginger (30 g, $0.90), fresh basil (20 g, $1.90)
+```bash
+cd infra/terraform
+cp terraform.tfvars.example terraform.tfvars
+# Update terraform.tfvars with your GCP project ID and Artifact Registry image URI
+terraform init
+terraform fmt -check
+terraform validate
+terraform plan
+terraform apply
 ```
-
-## Container & Deployment
 
 ### Local Docker
 
 ```bash
 docker build -t shelfie:local .
 docker run --rm -p 8080:8080 -e GOOGLE_API_KEY="$GOOGLE_API_KEY" shelfie:local
-```
-
-### Google Cloud Run
-
-```bash
-gcloud run deploy shelfie \
-  --source . \
-  --region us-central1 \
-  --set-env-vars "SHELFIE_MODEL=gemini-3.8-flash" \
-  --set-secrets "GOOGLE_API_KEY=shelfie-google-api-key:latest"
 ```
 
 ### Vertex AI Agent Engine (Managed Memory Bank)
@@ -194,6 +198,14 @@ shelfie/
 ├── .env.example
 ├── .gitignore
 ├── .github/workflows/ci.yml
+├── infra/
+│   └── terraform/
+│       ├── versions.tf
+│       ├── variables.tf
+│       ├── main.tf
+│       ├── outputs.tf
+│       ├── terraform.tfvars.example
+│       └── README.md
 ├── data/
 │   ├── seed_pantry.json
 │   └── recipes.json
@@ -201,6 +213,7 @@ shelfie/
 │   ├── __init__.py
 │   ├── agent.py
 │   ├── config.py
+│   ├── routing.py
 │   ├── schemas.py
 │   ├── tools/
 │   │   ├── pantry_tools.py

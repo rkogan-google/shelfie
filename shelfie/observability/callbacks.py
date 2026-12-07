@@ -9,12 +9,13 @@ from datetime import UTC, datetime
 from typing import Any
 
 from google.adk.agents.callback_context import CallbackContext
-from google.adk.models import LlmResponse
+from google.adk.models import LlmRequest, LlmResponse
 from google.adk.tools import BaseTool, ToolContext
 from google.genai import types
 
 from shelfie.memory.preferences import DEFAULT_USER_ID, load_preferences_record
 from shelfie.observability.tracing import get_tracer
+from shelfie.routing import select_runtime_model
 from shelfie.schemas import ToolResponse, normalize_allergens
 from shelfie.tools.recipe_tools import find_allergen_violations
 
@@ -27,7 +28,12 @@ if not logger.handlers:
     logger.propagate = False
 
 _ALLERGEN_ENFORCED_PLAN_TOOLS = frozenset(
-    {"estimate_plan_cost", "build_shopping_list", "calculate_nutrition"}
+    {
+        "estimate_plan_cost",
+        "build_shopping_list",
+        "calculate_nutrition",
+        "commit_meal_plan_and_shopping_list",
+    }
 )
 _ROOT_AGENT_NAME = "shelfie_coordinator"
 
@@ -140,6 +146,7 @@ def before_tool_callback(
         except (TypeError, ValueError):
             budget_val = -1.0
         if budget_val <= 0:
+            tool_context.state["temp:guardrail_blocked"] = True
             _emit_structured_log(
                 "guardrail_block",
                 guardrail="budget_positive",
@@ -167,6 +174,7 @@ def before_tool_callback(
                     [str(r) for r in recipe_ids], active_allergies
                 )
                 if violations:
+                    tool_context.state["temp:guardrail_blocked"] = True
                     tracer = get_tracer("shelfie.guardrails")
                     with tracer.start_as_current_span("shelfie.guardrail.allergen_block") as span:
                         span.set_attribute("shelfie.tool", tool_name)
@@ -222,6 +230,8 @@ def after_tool_callback(
     }
     if status == "error" and isinstance(tool_response, dict):
         log_fields["error_message"] = tool_response.get("message", "")
+        prev_errors = int(tool_context.state.get("temp:tool_error_count") or 0)
+        tool_context.state["temp:tool_error_count"] = prev_errors + 1
     _emit_structured_log("tool_end", **log_fields)
 
     # Mirror compact key artifacts into session state for downstream stages.
@@ -232,6 +242,51 @@ def after_tool_callback(
         elif tool_name == "validate_meal_plan" and isinstance(data, dict):
             tool_context.state["last_critique"] = data
 
+    return None
+
+
+def before_model_callback(
+    callback_context: CallbackContext,
+    llm_request: LlmRequest,
+) -> LlmResponse | None:
+    """Apply strategic multi-model routing and dynamic complexity escalation before LLM calls."""
+    agent_name = getattr(callback_context, "agent_name", "unknown_agent")
+    state_obj = getattr(callback_context, "state", None)
+    state_snapshot: dict[str, Any] = {}
+    if state_obj is not None:
+        if hasattr(state_obj, "to_dict"):
+            state_snapshot = dict(state_obj.to_dict())
+        elif isinstance(state_obj, dict):
+            state_snapshot = dict(state_obj)
+    decision = select_runtime_model(agent_name, state=state_snapshot)
+
+    if decision.escalated or not getattr(llm_request, "model", None):
+        llm_request.model = decision.model_name
+
+    callback_context.state["last_model_route"] = {
+        "agent": agent_name,
+        "tier": decision.tier.value,
+        "model": decision.model_name,
+        "reason": decision.reason,
+        "escalated": decision.escalated,
+    }
+
+    tracer = get_tracer("shelfie.routing")
+    with tracer.start_as_current_span("shelfie.routing.model_selected") as span:
+        span.set_attribute("shelfie.agent", agent_name)
+        span.set_attribute("shelfie.model", decision.model_name)
+        span.set_attribute("shelfie.model_tier", decision.tier.value)
+        span.set_attribute("shelfie.escalated", decision.escalated)
+        span.set_attribute("shelfie.route_reason", decision.reason)
+
+    _emit_structured_log(
+        "model_routed",
+        agent=agent_name,
+        tier=decision.tier.value,
+        model=decision.model_name,
+        reason=decision.reason,
+        escalated=decision.escalated,
+    )
     return None
 
 

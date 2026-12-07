@@ -28,8 +28,18 @@ class FakeContext:
     invocation_id: str = "inv_test_001"
     state: dict[str, Any] = field(default_factory=dict)
     actions: FakeActions = field(default_factory=FakeActions)
+    tool_confirmation: Any = None
+    requested_confirmations: list[dict[str, Any]] = field(default_factory=list)
     memory_saved: bool = False
     raise_no_memory_service: bool = False
+
+    def request_confirmation(
+        self,
+        *,
+        hint: str | None = None,
+        payload: Any | None = None,
+    ) -> None:
+        self.requested_confirmations.append({"hint": hint, "payload": payload})
 
     async def add_session_to_memory(self) -> None:
         if self.raise_no_memory_service:

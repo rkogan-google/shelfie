@@ -1,17 +1,18 @@
-"""Shelfie multi-agent ADK orchestration.
+"""Shelfie multi-agent ADK orchestration with strategic model routing and HITL hooks.
 
 Architecture:
     User Request
-      └── shelfie_coordinator (LlmAgent)
-            ├── Direct pantry CRUD & preference/memory updates
+      └── shelfie_coordinator (LlmAgent, FAST tier)
+            ├── Direct pantry CRUD (with HITL confirmation for bulk expiry deletion)
+            ├── Preference / Memory updates + ADK load_memory
             └── meal_planning_pipeline (SequentialAgent)
                   ├── 1. gather_stage (ParallelAgent)
-                  │        ├── pantry_auditor_agent  -> state["pantry_audit"]
-                  │        └── recipe_scout_agent    -> state["candidate_recipes"]
+                  │        ├── pantry_auditor_agent (FAST tier)  -> state["pantry_audit"]
+                  │        └── recipe_scout_agent   (FAST tier)  -> state["candidate_recipes"]
                   ├── 2. refine_stage (LoopAgent, max_iterations=3)
-                  │        ├── meal_planner_agent    -> state["draft_meal_plan"]
-                  │        └── budget_nutrition_critic_agent -> validate_meal_plan / exit_loop
-                  └── 3. shopping_list_agent         -> state["final_shopping_list_summary"]
+                  │        ├── meal_planner_agent            (REASONING tier) -> draft_meal_plan
+                  │        └── budget_nutrition_critic_agent (REASONING tier) -> critic_feedback
+                  └── 3. shopping_list_agent (FAST tier, HITL commit hook)
 """
 
 from __future__ import annotations
@@ -21,7 +22,7 @@ from typing import Any
 from google.adk.agents import LlmAgent, LoopAgent, ParallelAgent, SequentialAgent
 from google.adk.runners import Runner
 from google.adk.sessions import InMemorySessionService
-from google.adk.tools import ToolContext, load_memory
+from google.adk.tools import FunctionTool, ToolContext, load_memory
 
 from shelfie.config import ShelfieConfig, load_config
 from shelfie.memory.preferences import (
@@ -34,11 +35,14 @@ from shelfie.observability.callbacks import (
     after_model_callback,
     after_tool_callback,
     before_agent_callback,
+    before_model_callback,
     before_tool_callback,
 )
 from shelfie.observability.tracing import configure_tracing
+from shelfie.routing import select_model_for_agent
 from shelfie.tools.pantry_tools import (
     add_pantry_item,
+    clear_expired_pantry_items,
     consume_pantry_item,
     get_expiring_items,
     list_pantry_items,
@@ -50,7 +54,10 @@ from shelfie.tools.recipe_tools import (
     search_recipes,
     validate_meal_plan,
 )
-from shelfie.tools.shopping_tools import build_shopping_list
+from shelfie.tools.shopping_tools import (
+    build_shopping_list,
+    commit_meal_plan_and_shopping_list,
+)
 
 
 def exit_loop(approval_summary: str, tool_context: ToolContext) -> dict[str, Any]:
@@ -88,11 +95,22 @@ def exit_loop(approval_summary: str, tool_context: ToolContext) -> dict[str, Any
 
 
 def _pantry_tools_for_coordinator(cfg: ShelfieConfig) -> list[Any]:
+    # Bulk expiry deletion always requires explicit human-in-the-loop confirmation.
+    confirmed_clear_expired = FunctionTool(
+        clear_expired_pantry_items,
+        require_confirmation=True,
+    )
     if cfg.use_mcp:
         from shelfie.tools.mcp_pantry_server import create_pantry_mcp_toolset
 
-        return [create_pantry_mcp_toolset()]
-    return [list_pantry_items, get_expiring_items, add_pantry_item, consume_pantry_item]
+        return [create_pantry_mcp_toolset(), confirmed_clear_expired]
+    return [
+        list_pantry_items,
+        get_expiring_items,
+        add_pantry_item,
+        consume_pantry_item,
+        confirmed_clear_expired,
+    ]
 
 
 def _pantry_tools_for_auditor(cfg: ShelfieConfig) -> list[Any]:
@@ -106,12 +124,11 @@ def _pantry_tools_for_auditor(cfg: ShelfieConfig) -> list[Any]:
 def build_meal_planning_pipeline(config: ShelfieConfig | None = None) -> SequentialAgent:
     """Construct the Parallel -> Loop -> Sequential meal-planning workflow pipeline."""
     cfg = config or load_config()
-    model = cfg.model_name
 
-    # Stage 1A: Pantry Auditor (runs in parallel with Recipe Scout)
+    # Stage 1A: Pantry Auditor (FAST tier — deterministic tool lookup)
     pantry_auditor_agent = LlmAgent(
         name="pantry_auditor_agent",
-        model=model,
+        model=select_model_for_agent("pantry_auditor_agent", cfg).model_name,
         description="Audits current pantry inventory and flags items expiring soon.",
         instruction=(
             "You are Shelfie's Pantry Auditor.\n"
@@ -126,15 +143,16 @@ def build_meal_planning_pipeline(config: ShelfieConfig | None = None) -> Sequent
         output_key="pantry_audit",
         before_agent_callback=before_agent_callback,
         after_agent_callback=after_agent_callback,
+        before_model_callback=before_model_callback,
+        after_model_callback=after_model_callback,
         before_tool_callback=before_tool_callback,
         after_tool_callback=after_tool_callback,
-        after_model_callback=after_model_callback,
     )
 
-    # Stage 1B: Recipe Scout (runs in parallel with Pantry Auditor)
+    # Stage 1B: Recipe Scout (FAST tier — escalates dynamically on >= 3 allergies)
     recipe_scout_agent = LlmAgent(
         name="recipe_scout_agent",
-        model=model,
+        model=select_model_for_agent("recipe_scout_agent", cfg).model_name,
         description="Finds allergen-safe recipes aligned with preferences and pantry items.",
         instruction=(
             "You are Shelfie's Recipe Scout.\n"
@@ -154,9 +172,10 @@ def build_meal_planning_pipeline(config: ShelfieConfig | None = None) -> Sequent
         output_key="candidate_recipes",
         before_agent_callback=before_agent_callback,
         after_agent_callback=after_agent_callback,
+        before_model_callback=before_model_callback,
+        after_model_callback=after_model_callback,
         before_tool_callback=before_tool_callback,
         after_tool_callback=after_tool_callback,
-        after_model_callback=after_model_callback,
     )
 
     gather_stage = ParallelAgent(
@@ -167,10 +186,10 @@ def build_meal_planning_pipeline(config: ShelfieConfig | None = None) -> Sequent
         after_agent_callback=after_agent_callback,
     )
 
-    # Stage 2A: Meal Planner (inside LoopAgent)
+    # Stage 2A: Meal Planner (REASONING tier — multi-constraint optimization)
     meal_planner_agent = LlmAgent(
         name="meal_planner_agent",
-        model=model,
+        model=select_model_for_agent("meal_planner_agent", cfg).model_name,
         description="Drafts or refines a pantry-first weekly meal plan using tool calculations.",
         instruction=(
             "You are Shelfie's Meal Planner.\n"
@@ -195,15 +214,16 @@ def build_meal_planning_pipeline(config: ShelfieConfig | None = None) -> Sequent
         output_key="draft_meal_plan",
         before_agent_callback=before_agent_callback,
         after_agent_callback=after_agent_callback,
+        before_model_callback=before_model_callback,
+        after_model_callback=after_model_callback,
         before_tool_callback=before_tool_callback,
         after_tool_callback=after_tool_callback,
-        after_model_callback=after_model_callback,
     )
 
-    # Stage 2B: Budget & Nutrition Critic (inside LoopAgent)
+    # Stage 2B: Budget & Nutrition Critic (REASONING tier — adversarial validation)
     budget_nutrition_critic_agent = LlmAgent(
         name="budget_nutrition_critic_agent",
-        model=model,
+        model=select_model_for_agent("budget_nutrition_critic_agent", cfg).model_name,
         description="Audits draft meal plans for allergens, budget, expiry usage, and nutrition.",
         instruction=(
             "You are Shelfie's Budget & Nutrition Critic.\n"
@@ -225,9 +245,10 @@ def build_meal_planning_pipeline(config: ShelfieConfig | None = None) -> Sequent
         output_key="critic_feedback",
         before_agent_callback=before_agent_callback,
         after_agent_callback=after_agent_callback,
+        before_model_callback=before_model_callback,
+        after_model_callback=after_model_callback,
         before_tool_callback=before_tool_callback,
         after_tool_callback=after_tool_callback,
-        after_model_callback=after_model_callback,
     )
 
     refine_stage = LoopAgent(
@@ -239,10 +260,10 @@ def build_meal_planning_pipeline(config: ShelfieConfig | None = None) -> Sequent
         after_agent_callback=after_agent_callback,
     )
 
-    # Stage 3: Shopping List Formatter
+    # Stage 3: Shopping List Formatter (FAST tier + HITL commit hook)
     shopping_list_agent = LlmAgent(
         name="shopping_list_agent",
-        model=model,
+        model=select_model_for_agent("shopping_list_agent", cfg).model_name,
         description="Generates the final pantry-diffed grocery list and weekly meal summary.",
         instruction=(
             "You are Shelfie's Shopping List Formatter.\n"
@@ -259,15 +280,19 @@ def build_meal_planning_pipeline(config: ShelfieConfig | None = None) -> Sequent
             "   - Weekly Meal Plan table/list (highlighting expiring pantry items used)\n"
             "   - Pantry-Diffed Shopping List grouped by aisle (items still needed to buy)\n"
             "   - Items Already Covered by Pantry (showing food waste & money saved)\n"
-            "   - Budget & Nutrition Summary using ONLY exact numbers returned by tools."
+            "   - Budget & Nutrition Summary using ONLY exact numbers returned by tools.\n"
+            "4. Ask the user if they would like to commit this plan and deduct pantry items "
+            "(only call `commit_meal_plan_and_shopping_list` when the user asks to commit, "
+            "which enforces ADK human-in-the-loop confirmation)."
         ),
-        tools=[build_shopping_list, calculate_nutrition],
+        tools=[build_shopping_list, calculate_nutrition, commit_meal_plan_and_shopping_list],
         output_key="final_shopping_list_summary",
         before_agent_callback=before_agent_callback,
         after_agent_callback=after_agent_callback,
+        before_model_callback=before_model_callback,
+        after_model_callback=after_model_callback,
         before_tool_callback=before_tool_callback,
         after_tool_callback=after_tool_callback,
-        after_model_callback=after_model_callback,
     )
 
     return SequentialAgent(
@@ -283,12 +308,13 @@ def build_meal_planning_pipeline(config: ShelfieConfig | None = None) -> Sequent
 
 
 def build_root_agent(config: ShelfieConfig | None = None) -> LlmAgent:
-    """Build the Shelfie root coordinator agent with all tools, memory, and sub-agents."""
+    """Build the Shelfie root coordinator agent with strategic routing, HITL hooks, and memory."""
     cfg = config or load_config()
     meal_planning_pipeline = build_meal_planning_pipeline(cfg)
 
     coordinator_tools: list[Any] = [
         *_pantry_tools_for_coordinator(cfg),
+        commit_meal_plan_and_shopping_list,
         save_user_preferences,
         get_user_preferences,
         load_memory,
@@ -296,7 +322,7 @@ def build_root_agent(config: ShelfieConfig | None = None) -> LlmAgent:
 
     return LlmAgent(
         name="shelfie_coordinator",
-        model=cfg.model_name,
+        model=select_model_for_agent("shelfie_coordinator", cfg).model_name,
         description=(
             "Shelfie — Pantry-to-Plate Meal Planner concierge. Manages pantry inventory, "
             "household dietary preferences & memory, and coordinates weekly meal planning."
@@ -314,11 +340,17 @@ def build_root_agent(config: ShelfieConfig | None = None) -> LlmAgent:
             "('I bought 2 avocados', 'I used 200g spinach'), handle them directly using "
             "pantry tools (`list_pantry_items`, `get_expiring_items`, `add_pantry_item`, "
             "`consume_pantry_item`).\n"
+            "   - For bulk cleanup of expired items ('clear expired items'), call "
+            "`clear_expired_pantry_items` (requires explicit human confirmation).\n"
             "3. **Weekly Meal Planning & Shopping Lists**:\n"
             "   - When the user asks to plan meals or build a grocery list:\n"
             "     a. If the request includes new constraints (e.g. budget '$50' or allergy "
             "'peanut allergy'), call `save_user_preferences(...)` FIRST to persist them.\n"
-            "     b. Then delegate immediately to `meal_planning_pipeline`.\n\n"
+            "     b. Then delegate immediately to `meal_planning_pipeline`.\n"
+            "4. **Committing a Plan (Human-in-the-Loop)**:\n"
+            "   - When the user asks to lock in or commit an approved meal plan and deduct "
+            "pantry stock, call `commit_meal_plan_and_shopping_list(...)` so ADK's "
+            "confirmation hook obtains explicit human sign-off before mutating inventory.\n\n"
             "Safety & Accuracy:\n"
             "- Never invent grocery prices, calories, or recipe IDs; rely strictly on tools.\n"
             "- Never suggest recipes containing any allergen saved in user preferences."
@@ -327,9 +359,10 @@ def build_root_agent(config: ShelfieConfig | None = None) -> LlmAgent:
         sub_agents=[meal_planning_pipeline],
         before_agent_callback=before_agent_callback,
         after_agent_callback=after_agent_callback,
+        before_model_callback=before_model_callback,
+        after_model_callback=after_model_callback,
         before_tool_callback=before_tool_callback,
         after_tool_callback=after_tool_callback,
-        after_model_callback=after_model_callback,
     )
 
 

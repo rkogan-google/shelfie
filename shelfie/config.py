@@ -23,13 +23,16 @@ def _env_bool(name: str, default: bool = False) -> bool:
 
 @dataclass(frozen=True)
 class ShelfieConfig:
-    """Runtime settings for Shelfie agents, storage, memory, and observability."""
+    """Runtime settings for Shelfie agents, model routing, storage, memory, HITL, and tracing."""
 
     model_name: str
+    fast_model_name: str
+    reasoning_model_name: str
     db_path: Path
     seed_pantry_path: Path
     recipes_path: Path
     default_budget_usd: float
+    approval_threshold_usd: float
     use_mcp: bool
     memory_backend: str
     vertex_agent_engine_id: str
@@ -47,8 +50,16 @@ def load_config() -> ShelfieConfig:
     default_db = PROJECT_ROOT / "data" / "shelfie.db"
     default_trace_file = PROJECT_ROOT / "traces.jsonl"
 
+    base_model = os.getenv("SHELFIE_MODEL", "gemini-3.8-flash").strip() or "gemini-3.8-flash"
+    fast_model = os.getenv("SHELFIE_FAST_MODEL", base_model).strip() or base_model
+    reasoning_model = (
+        os.getenv("SHELFIE_REASONING_MODEL", "gemini-3.8-pro").strip() or "gemini-3.8-pro"
+    )
+
     return ShelfieConfig(
-        model_name=os.getenv("SHELFIE_MODEL", "gemini-3.8-flash"),
+        model_name=fast_model,
+        fast_model_name=fast_model,
+        reasoning_model_name=reasoning_model,
         db_path=Path(os.getenv("SHELFIE_DB_PATH", str(default_db))),
         seed_pantry_path=Path(
             os.getenv("SHELFIE_SEED_PANTRY_PATH", str(PROJECT_ROOT / "data" / "seed_pantry.json"))
@@ -57,6 +68,7 @@ def load_config() -> ShelfieConfig:
             os.getenv("SHELFIE_RECIPES_PATH", str(PROJECT_ROOT / "data" / "recipes.json"))
         ),
         default_budget_usd=float(os.getenv("SHELFIE_DEFAULT_BUDGET_USD", "75.0")),
+        approval_threshold_usd=float(os.getenv("SHELFIE_APPROVAL_THRESHOLD_USD", "30.0")),
         use_mcp=_env_bool("SHELFIE_USE_MCP", default=False),
         memory_backend=os.getenv("SHELFIE_MEMORY_BACKEND", "in_memory").strip().lower(),
         vertex_agent_engine_id=os.getenv("VERTEX_AGENT_ENGINE_ID", "").strip(),

@@ -43,6 +43,30 @@ jobs:
       - name: Validate ADK evalset JSON schema
         run: python evals/run_evals.py --validate-only
 
+  terraform-validate:
+    name: Terraform Format & Validate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.9.8"
+
+      - name: Check Terraform formatting
+        working-directory: infra/terraform
+        run: terraform fmt -check -recursive
+
+      - name: Initialize Terraform (backend disabled)
+        working-directory: infra/terraform
+        run: terraform init -backend=false
+
+      - name: Validate Terraform configuration
+        working-directory: infra/terraform
+        run: terraform validate
+
   docker-smoke:
     name: Docker Build Smoke Test
     runs-on: ubuntu-latest
